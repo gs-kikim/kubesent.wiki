@@ -1,0 +1,1583 @@
+{
+  "schema_version": 1,
+  "format": "kubescent-entity-graph",
+  "title": "KubeScent 그래프 모델",
+  "model_version": "2.1-design",
+  "status": "설계 제안 · 현재 Go 적재 구현은 v1",
+  "nodes": {
+    "Process": {
+      "label": [
+        "Process"
+      ],
+      "meaning": "여러 사건이 공유하는 하나의 프로세스 lifetime",
+      "key": "source + node/host + boot + PID namespace + PID + fork_time",
+      "fields": [
+        {
+          "name": "process_key",
+          "meaning": "검증된 lifetime 식별자"
+        },
+        {
+          "name": "pid / pid_namespace",
+          "meaning": "PID와 그 숫자가 유효한 namespace"
+        },
+        {
+          "name": "node_uid / host_id / boot_id",
+          "meaning": "실행 호스트와 부팅 구간"
+        },
+        {
+          "name": "fork_time",
+          "meaning": "프로세스 시작 근거"
+        },
+        {
+          "name": "identity_status",
+          "meaning": "검증됨·미해결·충돌 상태"
+        }
+      ],
+      "note": "실행 파일·인자·권한은 시점마다 바뀔 수 있어 ProcessContext에 둡니다. PID만 같다고 합치지 않습니다."
+    },
+    "File": {
+      "label": [
+        "File"
+      ],
+      "meaning": "여러 관측이 가리키는 동일한 파일 객체",
+      "key": "host + boot + mount scope + inode + generation",
+      "fields": [
+        {
+          "name": "file_key",
+          "meaning": "파일 객체 식별자"
+        },
+        {
+          "name": "host_id / boot_id",
+          "meaning": "파일을 관측한 호스트 범위"
+        },
+        {
+          "name": "mount_scope / inode",
+          "meaning": "mount 범위와 inode"
+        },
+        {
+          "name": "generation",
+          "meaning": "inode 재사용·파일 교체를 구분할 근거"
+        },
+        {
+          "name": "identity_status",
+          "meaning": "동일 파일로 병합할 수 있는지"
+        }
+      ],
+      "note": "경로·mode·소유권·hash는 당시 FileContext에 둡니다. 경로만 같으면 같은 File이라고 보지 않습니다."
+    },
+    "Network": {
+      "label": [
+        "Network"
+      ],
+      "meaning": "한 번의 네트워크 동작 또는 한 수집 구간의 연결 관측",
+      "key": "projection_id + source_path + observation_index",
+      "fields": [
+        {
+          "name": "network_key",
+          "meaning": "관측 식별자"
+        },
+        {
+          "name": "observation_kind",
+          "meaning": "runtime_connect / bind / accept / connection_window 등"
+        },
+        {
+          "name": "protocol / direction",
+          "meaning": "TCP·UDP 등 프로토콜과 관측 방향"
+        },
+        {
+          "name": "event_time / window_start / window_end",
+          "meaning": "단일 사건 시각 또는 집계 구간"
+        },
+        {
+          "name": "bytes / packets / retransmits / rtt",
+          "meaning": "실제 payload에 있을 때만 보존하는 통계"
+        },
+        {
+          "name": "outcome",
+          "meaning": "원본이 보고한 결과. 최종 HTTP 결과와 별개"
+        },
+        {
+          "name": "evidence_id / projection_id / source_paths",
+          "meaning": "원본과 변환 버전의 근거"
+        }
+      ],
+      "note": "Network는 서브넷이나 IP 주소 노드가 아닙니다. 접속 시도와 flow 집계를 observation_kind로 구분하고 임의로 합치지 않습니다."
+    },
+    "Evidence": {
+      "label": [
+        "Evidence"
+      ],
+      "meaning": "한 수신 레코드의 출처와 시각",
+      "key": "source scope + 논리적 수신 레코드 ID",
+      "fields": [
+        {
+          "name": "evidence_id",
+          "meaning": "Receipt와 record locator 기반 ID; 검증된 재전송만 공유"
+        },
+        {
+          "name": "source_kind / event_type",
+          "meaning": "runtime_security, metric, log 등 출처·유형"
+        },
+        {
+          "name": "event_time / received_at",
+          "meaning": "발생 시각과 수신 시각"
+        },
+        {
+          "name": "raw_locator",
+          "meaning": "batch 안에서 이 레코드의 위치"
+        },
+        {
+          "name": "resolution_status",
+          "meaning": "자산 연결 상태"
+        }
+      ],
+      "note": "Evidence 한 개를 syscall 한 번으로 단정하지 않습니다. 규칙별 출력은 별도 수신 레코드일 수 있습니다."
+    },
+    "EntityInterval": {
+      "label": [
+        "Entity",
+        "Interval"
+      ],
+      "meaning": "컨테이너의 한 실행 구간",
+      "key": "cluster + node + Pod UID + runtime + full container ID",
+      "fields": [
+        {
+          "name": "cluster_id / node_uid",
+          "meaning": "클러스터·노드 범위"
+        },
+        {
+          "name": "pod_uid / container_name",
+          "meaning": "Pod 인스턴스와 컨테이너 이름"
+        },
+        {
+          "name": "runtime / container_id",
+          "meaning": "runtime과 전체 ID"
+        },
+        {
+          "name": "valid_from / valid_to",
+          "meaning": "시작·종료 시각과 그 출처"
+        }
+      ],
+      "note": "같은 Pod 이름이어도 재생성·재시작하면 다른 구간입니다."
+    },
+    "ProcessContext": {
+      "label": [
+        "Process",
+        "Context"
+      ],
+      "meaning": "수신 이벤트에 담긴 당시 프로세스 문맥",
+      "key": "projection_id + source_path",
+      "fields": [
+        {
+          "name": "pid / ppid / tid",
+          "meaning": "보고된 PID·부모 PID·thread ID"
+        },
+        {
+          "name": "fork_time / exec_time / exit_time",
+          "meaning": "원본의 시간 정보"
+        },
+        {
+          "name": "comm / executable / interpreter",
+          "meaning": "프로그램 이름과 실행 이미지 문맥"
+        },
+        {
+          "name": "credentials / user_session",
+          "meaning": "UID/EUID·capability·SSH/K8s session 문맥"
+        },
+        {
+          "name": "args / envs",
+          "meaning": "순서·마스킹 상태와 제한된 원본 참조"
+        },
+        {
+          "name": "parent / ancestors / truncation",
+          "meaning": "보고된 계보와 누락·잘림 정보"
+        }
+      ],
+      "note": "parent와 ancestors도 각각 ProcessContext입니다. 이를 직접 fork 관측이라고 취급하지 않습니다."
+    },
+    "FileContext": {
+      "label": [
+        "File",
+        "Context"
+      ],
+      "meaning": "사건 당시 관측한 파일 값",
+      "key": "projection_id + source_path",
+      "fields": [
+        {
+          "name": "path / name",
+          "meaning": "관측 시점의 경로와 파일명"
+        },
+        {
+          "name": "inode / mount_id / filesystem",
+          "meaning": "원본 파일 식별 문맥"
+        },
+        {
+          "name": "mode / uid / gid / flags",
+          "meaning": "권한·소유자·접근 의도"
+        },
+        {
+          "name": "timestamps / hashes / hash_state",
+          "meaning": "파일 시각·hash와 계산 상태"
+        },
+        {
+          "name": "mount / package / metadata",
+          "meaning": "mount 원천·패키지·파일 부가 정보"
+        },
+        {
+          "name": "path_resolution_error",
+          "meaning": "경로 해석 실패와 불완전성"
+        }
+      ],
+      "note": "실행 파일과 접근 대상 파일은 서로 다른 역할의 FileContext입니다."
+    },
+    "FileOperation": {
+      "label": [
+        "File",
+        "Operation"
+      ],
+      "meaning": "open·exec·rename 등 파일 관련 동작",
+      "key": "projection_id + operation source_path",
+      "fields": [
+        {
+          "name": "operation_kind",
+          "meaning": "open / exec / rename 등"
+        },
+        {
+          "name": "event_time / outcome",
+          "meaning": "원본 동작 시각과 결과"
+        },
+        {
+          "name": "flags",
+          "meaning": "원본에서 확보한 접근 플래그"
+        },
+        {
+          "name": "evidence_id / source_paths",
+          "meaning": "동작의 근거"
+        }
+      ],
+      "note": "rename의 destination은 별도 FileContext로 연결합니다. open 성공만으로 파일 내용 읽기 성공을 확정하지 않습니다."
+    },
+    "Projection": {
+      "label": [
+        "Projection"
+      ],
+      "meaning": "모델·decoder·마스킹 버전별 변환 결과",
+      "key": "evidence_id + decoder/model/redaction version",
+      "fields": [
+        {
+          "name": "projection_id",
+          "meaning": "불변 변환 revision"
+        },
+        {
+          "name": "decoder_version / model_version / redaction_version",
+          "meaning": "재현에 필요한 버전"
+        },
+        {
+          "name": "generic_status / semantic_status",
+          "meaning": "전체 필드 보존과 의미 해석의 진행 상태"
+        },
+        {
+          "name": "field_count / errors",
+          "meaning": "처리 계수와 오류"
+        }
+      ],
+      "note": ""
+    },
+    "FieldValue": {
+      "label": [
+        "Field",
+        "Value"
+      ],
+      "meaning": "모든 수신 필드의 검색 가능한 표현",
+      "key": "projection_id + namespace + JSON Pointer",
+      "fields": [
+        {
+          "name": "json_pointer / namespace",
+          "meaning": "원본 경로와 payload/envelope/collector 구분"
+        },
+        {
+          "name": "json_type / presence",
+          "meaning": "타입·null·빈 값·필드 존재 상태"
+        },
+        {
+          "name": "value_text / value_bool / value_number_text",
+          "meaning": "분류 후 공개 가능한 값; 숫자 정밀도 보존"
+        },
+        {
+          "name": "value_state / restricted_ref",
+          "meaning": "민감 값의 제한 상태와 원본 참조"
+        },
+        {
+          "name": "length / index",
+          "meaning": "객체·배열 크기와 항목 순서"
+        }
+      ],
+      "note": "처음 보는 필드도 버리지 않습니다. 비밀 원문은 일반 그래프 속성에 넣지 않습니다."
+    },
+    "RawRecord": {
+      "label": [
+        "Raw",
+        "Record"
+      ],
+      "meaning": "불변 원본 bytes를 가리키는 메타데이터",
+      "key": "storage scope + immutable artifact ID",
+      "fields": [
+        {
+          "name": "raw_ref / digest",
+          "meaning": "불변 저장 위치와 내용 해시"
+        },
+        {
+          "name": "media_type / encoding / schema",
+          "meaning": "JSON·protobuf·압축 정보"
+        },
+        {
+          "name": "retention_state / encryption_ref",
+          "meaning": "보관 상태와 암호화 참조"
+        }
+      ],
+      "note": "그래프에 원문 비밀 값을 복사하지 않습니다. 해시가 같다는 사실과 같은 사건이라는 판단을 구분합니다."
+    },
+    "Receipt": {
+      "label": [
+        "Receipt"
+      ],
+      "meaning": "수신할 때마다 남기는 전송 기록",
+      "key": "collector가 발급한 receipt_id",
+      "fields": [
+        {
+          "name": "received_at / source_instance",
+          "meaning": "수신 시각과 송신 센서"
+        },
+        {
+          "name": "transport_id / batch_id",
+          "meaning": "확보 가능한 전송 식별자"
+        },
+        {
+          "name": "retry_evidence",
+          "meaning": "재전송으로 판단한 근거"
+        }
+      ],
+      "note": ""
+    },
+    "RuleMatch": {
+      "label": [
+        "Rule",
+        "Match"
+      ],
+      "meaning": "이 레코드를 선택한 규칙과 정책",
+      "key": "evidence_id + matching source_path",
+      "fields": [
+        {
+          "name": "rule_id / original_rule_id / rule_version",
+          "meaning": "규칙 ID와 원본 ID·버전"
+        },
+        {
+          "name": "policy_name / policy_version",
+          "meaning": "배포 정책 문맥"
+        },
+        {
+          "name": "matched_rules / action_results",
+          "meaning": "추가 매칭과 실제 대응 결과"
+        },
+        {
+          "name": "restricted_expression_ref",
+          "meaning": "식·변수·매칭 세부 내용의 제한 참조"
+        }
+      ],
+      "note": "규칙 매칭은 공격 성공이나 대응 action 성공과 같지 않습니다."
+    },
+    "SensorContext": {
+      "label": [
+        "Sensor",
+        "Context"
+      ],
+      "meaning": "이 레코드를 만든 Agent의 상태 문맥",
+      "key": "projection_id + source_path",
+      "fields": [
+        {
+          "name": "agent_version / origin",
+          "meaning": "버전과 collector 출처"
+        },
+        {
+          "name": "os / arch / kernel / distribution",
+          "meaning": "실행 플랫폼"
+        },
+        {
+          "name": "source_instance / signature",
+          "meaning": "센서 범위와 원본 서명 필드"
+        }
+      ],
+      "note": "sensor instance와 boot ID 등 보강 필드는 원본과 출처를 구분합니다."
+    },
+    "CollectionCoverage": {
+      "label": [
+        "Collection",
+        "Coverage"
+      ],
+      "meaning": "어떤 구간에 무엇을 관측했는지",
+      "key": "source + scope + interval + config revision",
+      "fields": [
+        {
+          "name": "enabled_types / policies",
+          "meaning": "활성 이벤트·metric·정책 범위"
+        },
+        {
+          "name": "valid_from / valid_to",
+          "meaning": "적용 구간"
+        },
+        {
+          "name": "sampling / rate_limit / drops",
+          "meaning": "관측 제약과 계수별 범위"
+        },
+        {
+          "name": "state / gap_reason",
+          "meaning": "enabled·disabled·unknown·공백 사유"
+        }
+      ],
+      "note": "COVERS가 있어도 개별 사건의 무손실을 보장하지 않습니다."
+    },
+    "MetricSeries": {
+      "label": [
+        "Metric",
+        "Series"
+      ],
+      "meaning": "이름·종류·자산·tag 집합이 같은 시계열",
+      "key": "source scope + name/type + resource scope + canonical tag multiset",
+      "fields": [
+        {
+          "name": "name / type / unit",
+          "meaning": "metric 이름·gauge/count/rate 등·단위"
+        },
+        {
+          "name": "resources / tags",
+          "meaning": "자산과 원래 tag 집합"
+        },
+        {
+          "name": "interval / schema_revision",
+          "meaning": "집계 간격과 의미 변경 버전"
+        }
+      ],
+      "note": "metric 이름을 관계 타입으로 만들지 않습니다. 서로 다른 tag 집합은 별도 series일 수 있습니다."
+    },
+    "MetricBatch": {
+      "label": [
+        "Metric",
+        "Batch"
+      ],
+      "meaning": "수신한 측정값 묶음",
+      "key": "projection_id + source_path",
+      "fields": [
+        {
+          "name": "points",
+          "meaning": "timestamp/value 쌍과 원래 순서"
+        },
+        {
+          "name": "window / interval",
+          "meaning": "원본 시간 창"
+        },
+        {
+          "name": "sketch / distribution",
+          "meaning": "분포형 payload일 때 그 원형·참조"
+        },
+        {
+          "name": "source_paths / evidence_id",
+          "meaning": "수신 batch의 근거"
+        }
+      ],
+      "note": "평균만 남기지 않습니다. binary payload는 schema별 decoder가 필요합니다."
+    },
+    "LogRecord": {
+      "label": [
+        "Log",
+        "Record"
+      ],
+      "meaning": "한 로그 레코드의 관측",
+      "key": "projection_id + record locator",
+      "fields": [
+        {
+          "name": "timestamp / message",
+          "meaning": "로그 시각과 공개 가능한 본문·제한 참조"
+        },
+        {
+          "name": "service / source / status / tags",
+          "meaning": "로그 문맥"
+        },
+        {
+          "name": "trace_id / span_id",
+          "meaning": "원문에 존재할 때 보존하는 상관 ID"
+        }
+      ],
+      "note": "동일 service tag만으로 특정 Process에 연결하지 않습니다."
+    },
+    "Span": {
+      "label": [
+        "Span"
+      ],
+      "meaning": "검증된 범위 내 하나의 trace span",
+      "key": "source/tenant scope + trace_id + span_id",
+      "fields": [
+        {
+          "name": "trace_id / span_id / parent_id",
+          "meaning": "요청 계보 ID"
+        },
+        {
+          "name": "service / name / resource",
+          "meaning": "작업을 설명하는 문맥"
+        },
+        {
+          "name": "start / duration / error",
+          "meaning": "시작·소요 시간·결과"
+        },
+        {
+          "name": "meta / metrics / links / sampling",
+          "meaning": "속성·통계·연결과 sampling 조건"
+        }
+      ],
+      "note": "ID는 문자열로 보존합니다. Datadog가 전달한 범위를 넘어 전체 요청을 관측했다고 주장하지 않습니다."
+    },
+    "Service": {
+      "label": [
+        "Service"
+      ],
+      "meaning": "source·환경 범위가 확인된 논리 서비스",
+      "key": "source scope + environment + validated service identity",
+      "fields": [
+        {
+          "name": "service_key / name",
+          "meaning": "서비스 식별자·이름"
+        },
+        {
+          "name": "environment / namespace",
+          "meaning": "이름이 유효한 범위"
+        },
+        {
+          "name": "identity_status / source_refs",
+          "meaning": "발견·계측 출처와 식별 근거"
+        }
+      ],
+      "note": "동명 서비스와 다른 환경을 합치지 않습니다. 이 그림의 telemetry Service는 논리 서비스입니다. 실험의 Kubernetes Service는 cluster·snapshot·UID·resourceVersion으로 구분하며 APM 이름으로 병합하지 않습니다."
+    },
+    "Container": {
+      "label": [
+        "Container"
+      ],
+      "meaning": "한 평가 실행의 후보 컨테이너",
+      "key": "run_id + kind=Container + key",
+      "fields": [
+        {
+          "name": "run_id / key",
+          "meaning": "평가 실행과 후보 자산 키"
+        },
+        {
+          "name": "source_state_ids",
+          "meaning": "관계 생성에 사용한 Kubernetes 객체 상태"
+        },
+        {
+          "name": "pod_uid / name / runtime_id",
+          "meaning": "Pod·컨테이너·확보한 runtime ID"
+        },
+        {
+          "name": "security_context / volume_mounts",
+          "meaning": "구성상 권한과 마운트"
+        }
+      ],
+      "note": "실제 실행 구간은 EntityInterval입니다. candidate 자체는 공격이 관측됐다는 뜻이 아닙니다."
+    },
+    "Pod": {
+      "label": [
+        "Pod"
+      ],
+      "meaning": "평가 시점의 Pod 후보 자산",
+      "key": "run_id + kind=Pod + key",
+      "fields": [
+        {
+          "name": "run_id / key",
+          "meaning": "평가 실행과 후보 자산 키"
+        },
+        {
+          "name": "source_state_ids",
+          "meaning": "관계 생성에 사용한 Kubernetes 객체 상태"
+        },
+        {
+          "name": "uid / namespace / name",
+          "meaning": "Pod의 식별자"
+        },
+        {
+          "name": "node / service_account",
+          "meaning": "배치 노드와 인증 주체"
+        }
+      ],
+      "note": ""
+    },
+    "Node": {
+      "label": [
+        "Node"
+      ],
+      "meaning": "평가 시점의 Kubernetes 노드 후보",
+      "key": "run_id + kind=Node + key",
+      "fields": [
+        {
+          "name": "run_id / key",
+          "meaning": "평가 실행과 후보 자산 키"
+        },
+        {
+          "name": "source_state_ids",
+          "meaning": "관계 생성에 사용한 Kubernetes 객체 상태"
+        },
+        {
+          "name": "uid / name / addresses",
+          "meaning": "노드 ID·이름·주소"
+        }
+      ],
+      "note": ""
+    },
+    "Volume": {
+      "label": [
+        "Volume"
+      ],
+      "meaning": "컨테이너에 노출된 volume 후보",
+      "key": "run_id + kind=Volume + key",
+      "fields": [
+        {
+          "name": "run_id / key",
+          "meaning": "평가 실행과 후보 자산 키"
+        },
+        {
+          "name": "source_state_ids",
+          "meaning": "관계 생성에 사용한 Kubernetes 객체 상태"
+        },
+        {
+          "name": "pod_uid / name / volume_type",
+          "meaning": "소유 Pod와 종류"
+        },
+        {
+          "name": "mount_path / projected_source",
+          "meaning": "경로와 projected token 등 원천"
+        }
+      ],
+      "note": ""
+    },
+    "Identity": {
+      "label": [
+        "Identity"
+      ],
+      "meaning": "Kubernetes 인증 주체 후보",
+      "key": "run_id + kind=Identity + key",
+      "fields": [
+        {
+          "name": "run_id / key",
+          "meaning": "평가 실행과 후보 자산 키"
+        },
+        {
+          "name": "source_state_ids",
+          "meaning": "관계 생성에 사용한 Kubernetes 객체 상태"
+        },
+        {
+          "name": "subject_kind / namespace / name",
+          "meaning": "ServiceAccount·User·Group 등의 주체"
+        }
+      ],
+      "note": "Linux UID와 Kubernetes Identity는 이름만으로 연결하지 않습니다."
+    },
+    "PermissionSet": {
+      "label": [
+        "Permission",
+        "Set"
+      ],
+      "meaning": "binding 범위를 반영한 권한 묶음",
+      "key": "run_id + kind=PermissionSet + key",
+      "fields": [
+        {
+          "name": "run_id / key",
+          "meaning": "평가 실행과 후보 자산 키"
+        },
+        {
+          "name": "source_state_ids",
+          "meaning": "관계 생성에 사용한 Kubernetes 객체 상태"
+        },
+        {
+          "name": "rules / namespace_scope",
+          "meaning": "apiGroups·resources·verbs·resourceNames와 범위"
+        },
+        {
+          "name": "binding_refs",
+          "meaning": "RoleBinding·ClusterRoleBinding 근거"
+        }
+      ],
+      "note": "권한 허용은 실제 API 호출 성공과 다릅니다."
+    },
+    "Endpoint": {
+      "label": [
+        "Endpoint"
+      ],
+      "meaning": "통신 끝점입니다. Datadog에서 관측한 목적지와 Kubernetes에 구성된 backend를 동일 노드 종류로 표현하되 개별 주소는 별도 노드로 유지합니다.",
+      "key": "관측: event/projection 범위의 endpoint key. 구성: cluster + snapshot + EndpointSlice UID + index + port + protocol. Service IP와 Pod IP를 동일 노드로 병합하지 않습니다.",
+      "fields": [
+        {
+          "name": "run_id / key",
+          "meaning": "평가 실행과 후보 자산 키"
+        },
+        {
+          "name": "source_state_ids",
+          "meaning": "관계 생성에 사용한 Kubernetes 객체 상태"
+        },
+        {
+          "name": "address / port / protocol",
+          "meaning": "구성상 진입 정보"
+        },
+        {
+          "name": "service_or_pod_refs",
+          "meaning": "Service/EndpointSlice/선언 포트 근거"
+        },
+        {
+          "name": "address / family",
+          "meaning": "IPv4·IPv6 주소와 family"
+        },
+        {
+          "name": "port / transport",
+          "meaning": "포트와 전송 프로토콜"
+        },
+        {
+          "name": "network_scope",
+          "meaning": "cluster·node·boot·network namespace 범위"
+        },
+        {
+          "name": "valid_from / valid_to",
+          "meaning": "주소 할당의 유효 구간을 확인한 경우"
+        },
+        {
+          "name": "identity_status",
+          "meaning": "식별 범위가 확인됐는지"
+        }
+      ],
+      "note": "source와 endpoint_kind로 관측·구성을 구분합니다. Service IP와 Pod IP는 합치지 않으며 Service 및 HAS_BACKEND 관계로 연결합니다. 구성된 backend가 실제 요청을 받았다는 뜻은 아닙니다."
+    }
+  },
+  "views": [
+    {
+      "id": "runtime",
+      "title": "핵심: Process · File · Network",
+      "subtitle": "점선은 문맥·식별 검증을 거쳐 만든 요약 관계입니다. 식별하지 못한 자료는 문맥 화면에 남습니다.",
+      "positions": {
+        "Evidence": [
+          160,
+          130
+        ],
+        "Process": [
+          490,
+          130
+        ],
+        "File": [
+          820,
+          130
+        ],
+        "EntityInterval": [
+          160,
+          420
+        ],
+        "Network": [
+          490,
+          420
+        ],
+        "Endpoint": [
+          820,
+          420
+        ],
+        "Container": [
+          160,
+          680
+        ]
+      },
+      "edges": [
+        {
+          "from": "Evidence",
+          "to": "Process",
+          "relations": [
+            "ACTOR"
+          ],
+          "condition": "ACTOR_CONTEXT와 RESOLVES_TO가 모두 확인된 경우에만 생성합니다.",
+          "derived": true,
+          "id": "runtime-1"
+        },
+        {
+          "from": "Process",
+          "to": "File",
+          "relations": [
+            "FILE_OPEN",
+            "EXECUTED_FILE"
+          ],
+          "condition": "FileOperation의 종류와 주체·대상 identity를 확인합니다. 근거 Evidence와 projection을 간선에 둡니다.",
+          "derived": true,
+          "id": "runtime-2"
+        },
+        {
+          "from": "Process",
+          "to": "Network",
+          "relations": [
+            "INITIATED"
+          ],
+          "condition": "Network의 ACTOR_CONTEXT가 이 Process로 식별됐을 때 연결합니다. 성공한 연결만을 의미하지 않습니다.",
+          "derived": true,
+          "id": "runtime-3"
+        },
+        {
+          "from": "Network",
+          "to": "Endpoint",
+          "relations": [
+            "SOURCE_ENDPOINT",
+            "DESTINATION_ENDPOINT"
+          ],
+          "condition": "원본의 source/destination 역할을 각각 보존합니다. 값이 없는 역할의 Endpoint는 만들지 않습니다.",
+          "derived": false,
+          "id": "runtime-4"
+        },
+        {
+          "from": "Process",
+          "to": "EntityInterval",
+          "relations": [
+            "RUNS_IN"
+          ],
+          "condition": "프로세스의 container ID·scope·시간 구간을 검증합니다.",
+          "derived": true,
+          "via": [
+            [
+              330,
+              165
+            ],
+            [
+              330,
+              420
+            ]
+          ],
+          "label_at": [
+            330,
+            290
+          ],
+          "id": "runtime-5"
+        },
+        {
+          "from": "Evidence",
+          "to": "EntityInterval",
+          "relations": [
+            "OBSERVED_IN"
+          ],
+          "condition": "수신한 container ID와 당시 실행 구간이 유일하게 대응해야 합니다.",
+          "derived": true,
+          "id": "runtime-6"
+        },
+        {
+          "from": "Container",
+          "to": "EntityInterval",
+          "relations": [
+            "SNAPSHOT_OF"
+          ],
+          "condition": "구성 후보와 runtime ID·Pod UID·시점이 맞아야 합니다.",
+          "derived": true,
+          "id": "runtime-7"
+        }
+      ],
+      "width": 960,
+      "height": 780,
+      "tab_label": "Process · File · Network"
+    },
+    {
+      "id": "context",
+      "title": "식별 전에도 문맥을 보존",
+      "subtitle": "원은 노드 종류입니다. 자기 자신으로 향한 선은 같은 종류의 다른 문맥 인스턴스에 대한 관계를 나타냅니다.",
+      "positions": {
+        "Evidence": [
+          140,
+          130
+        ],
+        "ProcessContext": [
+          470,
+          130
+        ],
+        "Process": [
+          820,
+          130
+        ],
+        "FileOperation": [
+          140,
+          420
+        ],
+        "FileContext": [
+          470,
+          420
+        ],
+        "File": [
+          820,
+          420
+        ],
+        "Network": [
+          820,
+          680
+        ],
+        "Endpoint": [
+          470,
+          680
+        ]
+      },
+      "edges": [
+        {
+          "from": "Evidence",
+          "to": "ProcessContext",
+          "relations": [
+            "ACTOR_CONTEXT"
+          ],
+          "condition": "원본 process 객체를 사건 당시 문맥으로 보존합니다.",
+          "derived": false,
+          "id": "context-1"
+        },
+        {
+          "from": "ProcessContext",
+          "to": "Process",
+          "relations": [
+            "RESOLVES_TO"
+          ],
+          "condition": "node·boot·PID namespace·PID·fork 시각 의미를 검증한 경우만 병합합니다.",
+          "derived": true,
+          "id": "context-2"
+        },
+        {
+          "from": "ProcessContext",
+          "to": "ProcessContext",
+          "relations": [
+            "PARENT_CONTEXT",
+            "ANCESTOR_CONTEXT"
+          ],
+          "condition": "parent 및 각 ancestors 원소를 다른 ProcessContext로 남깁니다. 배열 순서를 직접 fork 관계로 바꾸지 않습니다.",
+          "derived": false,
+          "via": [
+            [
+              470,
+              25
+            ],
+            [
+              660,
+              25
+            ],
+            [
+              660,
+              70
+            ],
+            [
+              540,
+              70
+            ]
+          ],
+          "label_at": [
+            580,
+            30
+          ],
+          "id": "context-3"
+        },
+        {
+          "from": "FileOperation",
+          "to": "ProcessContext",
+          "relations": [
+            "ACTOR_CONTEXT"
+          ],
+          "condition": "파일 동작의 행위자 문맥입니다.",
+          "derived": false,
+          "label_at": [
+            300,
+            270
+          ],
+          "id": "context-4"
+        },
+        {
+          "from": "FileOperation",
+          "to": "FileContext",
+          "relations": [
+            "TARGET_FILE",
+            "DESTINATION_FILE"
+          ],
+          "condition": "접근 대상과 rename/link destination의 역할을 구분합니다.",
+          "derived": false,
+          "id": "context-5"
+        },
+        {
+          "from": "ProcessContext",
+          "to": "FileContext",
+          "relations": [
+            "EXECUTABLE",
+            "INTERPRETER"
+          ],
+          "condition": "그 시점의 실행 이미지·인터프리터 문맥입니다. 접근 대상 file과는 다른 인스턴스일 수 있습니다.",
+          "derived": false,
+          "id": "context-6"
+        },
+        {
+          "from": "FileContext",
+          "to": "File",
+          "relations": [
+            "RESOLVES_TO"
+          ],
+          "condition": "host·boot·mount 범위·inode 세대를 확인한 경우만 동일 파일로 연결합니다.",
+          "derived": true,
+          "id": "context-7"
+        },
+        {
+          "from": "Network",
+          "to": "ProcessContext",
+          "relations": [
+            "ACTOR_CONTEXT"
+          ],
+          "condition": "원본에서 확보한 네트워크 행위자의 프로세스 문맥입니다.",
+          "derived": false,
+          "via": [
+            [
+              940,
+              680
+            ],
+            [
+              940,
+              250
+            ],
+            [
+              650,
+              250
+            ]
+          ],
+          "label_at": [
+            785,
+            250
+          ],
+          "id": "context-8"
+        },
+        {
+          "from": "Network",
+          "to": "Endpoint",
+          "relations": [
+            "SOURCE_ENDPOINT",
+            "DESTINATION_ENDPOINT"
+          ],
+          "condition": "주소·포트를 원본 역할에 맞춰 연결합니다.",
+          "derived": false,
+          "id": "context-9"
+        }
+      ],
+      "width": 960,
+      "height": 780,
+      "tab_label": "문맥과 식별"
+    },
+    {
+      "id": "kubernetes",
+      "title": "Kubernetes 공격 후보와 실행 구간",
+      "subtitle": "첨부 이미지의 원형 관계 표현을 사용합니다. 관계 범위는 현재 프로젝트의 후보 9종이며 공격 성공을 뜻하지 않습니다.",
+      "positions": {
+        "PermissionSet": [
+          490,
+          120
+        ],
+        "Identity": [
+          170,
+          310
+        ],
+        "Pod": [
+          820,
+          310
+        ],
+        "Container": [
+          490,
+          440
+        ],
+        "Node": [
+          170,
+          570
+        ],
+        "Endpoint": [
+          820,
+          570
+        ],
+        "Volume": [
+          490,
+          690
+        ],
+        "EntityInterval": [
+          820,
+          120
+        ]
+      },
+      "edges": [
+        {
+          "from": "Endpoint",
+          "to": "Container",
+          "relations": [
+            "ENDPOINT_EXPLOIT"
+          ],
+          "condition": "구성상 네트워크 진입 후보입니다. 실제 도달성·취약점은 별도입니다.",
+          "derived": false,
+          "via": [
+            [
+              820,
+              440
+            ]
+          ],
+          "id": "kubernetes-1",
+          "label_at": [
+            710,
+            440
+          ]
+        },
+        {
+          "from": "Container",
+          "to": "Identity",
+          "relations": [
+            "IDENTITY_ASSUME"
+          ],
+          "condition": "Pod의 ServiceAccount 연결입니다. 토큰 가용성은 별도입니다.",
+          "derived": false,
+          "via": [
+            [
+              330,
+              440
+            ],
+            [
+              330,
+              310
+            ]
+          ],
+          "label_at": [
+            330,
+            365
+          ],
+          "id": "kubernetes-2"
+        },
+        {
+          "from": "Container",
+          "to": "Volume",
+          "relations": [
+            "VOLUME_DISCOVER"
+          ],
+          "condition": "실제 volumeMounts에서 연결합니다.",
+          "derived": false,
+          "id": "kubernetes-3"
+        },
+        {
+          "from": "Volume",
+          "to": "Identity",
+          "relations": [
+            "TOKEN_STEAL"
+          ],
+          "condition": "projected serviceAccountToken 원천을 확인한 후보입니다.",
+          "derived": false,
+          "via": [
+            [
+              80,
+              690
+            ],
+            [
+              80,
+              310
+            ]
+          ],
+          "label_at": [
+            80,
+            475
+          ],
+          "id": "kubernetes-4"
+        },
+        {
+          "from": "Identity",
+          "to": "PermissionSet",
+          "relations": [
+            "PERMISSION_DISCOVER"
+          ],
+          "condition": "Binding의 주체·범위에 맞는 권한 묶음입니다.",
+          "derived": false,
+          "via": [
+            [
+              170,
+              120
+            ]
+          ],
+          "label_at": [
+            310,
+            120
+          ],
+          "id": "kubernetes-5"
+        },
+        {
+          "from": "PermissionSet",
+          "to": "Pod",
+          "relations": [
+            "POD_EXEC"
+          ],
+          "condition": "pods/exec의 verb·namespace·resourceNames와 API 버전 조건을 평가합니다.",
+          "derived": false,
+          "via": [
+            [
+              650,
+              120
+            ],
+            [
+              650,
+              310
+            ]
+          ],
+          "label_at": [
+            650,
+            215
+          ],
+          "id": "kubernetes-6"
+        },
+        {
+          "from": "Node",
+          "to": "Pod",
+          "relations": [
+            "POD_ATTACH"
+          ],
+          "condition": "해당 노드에 배치된 Pod입니다.",
+          "derived": false,
+          "via": [
+            [
+              20,
+              570
+            ],
+            [
+              20,
+              25
+            ],
+            [
+              920,
+              25
+            ],
+            [
+              920,
+              310
+            ]
+          ],
+          "label_at": [
+            780,
+            25
+          ],
+          "id": "kubernetes-7"
+        },
+        {
+          "from": "Pod",
+          "to": "Container",
+          "relations": [
+            "CONTAINER_ATTACH"
+          ],
+          "condition": "Pod 안의 regular/init/ephemeral 컨테이너 후보입니다.",
+          "derived": false,
+          "via": [
+            [
+              490,
+              310
+            ]
+          ],
+          "id": "kubernetes-8",
+          "label_at": [
+            650,
+            310
+          ]
+        },
+        {
+          "from": "Container",
+          "to": "Node",
+          "relations": [
+            "CE_PRIV_MOUNT"
+          ],
+          "condition": "privileged 설정에 따른 노드 접근 후보입니다. 실제 탈출 성공은 별도입니다.",
+          "derived": false,
+          "via": [
+            [
+              330,
+              440
+            ],
+            [
+              330,
+              570
+            ]
+          ],
+          "label_at": [
+            330,
+            520
+          ],
+          "id": "kubernetes-9"
+        },
+        {
+          "from": "Container",
+          "to": "EntityInterval",
+          "relations": [
+            "SNAPSHOT_OF"
+          ],
+          "condition": "전체 container ID·Pod UID·시간으로 구성과 실행을 연결합니다.",
+          "derived": true,
+          "via": [
+            [
+              580,
+              440
+            ],
+            [
+              580,
+              235
+            ],
+            [
+              820,
+              235
+            ]
+          ],
+          "label_at": [
+            730,
+            235
+          ],
+          "id": "kubernetes-10"
+        }
+      ],
+      "width": 960,
+      "height": 780,
+      "tab_label": "Kubernetes"
+    },
+    {
+      "id": "telemetry",
+      "title": "메트릭 · 로그 · trace와의 연결",
+      "subtitle": "시간·자산·ID가 맞는 경우만 연결합니다. 같은 시간의 지표 증가를 공격의 원인이나 결과로 단정하지 않습니다.",
+      "positions": {
+        "MetricSeries": [
+          150,
+          130
+        ],
+        "MetricBatch": [
+          490,
+          130
+        ],
+        "EntityInterval": [
+          820,
+          130
+        ],
+        "LogRecord": [
+          820,
+          420
+        ],
+        "Span": [
+          490,
+          420
+        ],
+        "Service": [
+          150,
+          420
+        ],
+        "Network": [
+          150,
+          680
+        ],
+        "Endpoint": [
+          490,
+          680
+        ]
+      },
+      "edges": [
+        {
+          "from": "MetricBatch",
+          "to": "MetricSeries",
+          "relations": [
+            "FOR_SERIES"
+          ],
+          "condition": "name·type·resource scope·tag 집합이 같은 시계열을 참조합니다.",
+          "derived": false,
+          "id": "telemetry-1"
+        },
+        {
+          "from": "MetricBatch",
+          "to": "EntityInterval",
+          "relations": [
+            "ABOUT"
+          ],
+          "condition": "container identity와 측정 구간이 맞을 때만 해당 실행 구간의 지표로 연결합니다.",
+          "derived": true,
+          "id": "telemetry-2"
+        },
+        {
+          "from": "LogRecord",
+          "to": "EntityInterval",
+          "relations": [
+            "OBSERVED_IN"
+          ],
+          "condition": "로그에 제공된 container identity와 시점을 확인합니다.",
+          "derived": true,
+          "id": "telemetry-3"
+        },
+        {
+          "from": "LogRecord",
+          "to": "Span",
+          "relations": [
+            "CORRELATES_WITH"
+          ],
+          "condition": "source/tenant 범위가 맞는 trace/span ID를 확인합니다. 관계에 method와 근거를 둡니다.",
+          "derived": true,
+          "id": "telemetry-4"
+        },
+        {
+          "from": "Span",
+          "to": "Service",
+          "relations": [
+            "ABOUT"
+          ],
+          "condition": "계측 source·환경·서비스 identity의 범위를 확인합니다.",
+          "derived": true,
+          "id": "telemetry-5"
+        },
+        {
+          "from": "Network",
+          "to": "Service",
+          "relations": [
+            "ABOUT"
+          ],
+          "condition": "Endpoint와 서비스 인벤토리의 시간별 대응이 유일할 때 연결합니다. IP·service tag만으로 확정하지 않습니다.",
+          "derived": true,
+          "id": "telemetry-6"
+        },
+        {
+          "from": "Network",
+          "to": "Endpoint",
+          "relations": [
+            "SOURCE_ENDPOINT",
+            "DESTINATION_ENDPOINT"
+          ],
+          "condition": "송신·수신 역할을 구분합니다.",
+          "derived": false,
+          "id": "telemetry-7"
+        }
+      ],
+      "width": 960,
+      "height": 780,
+      "tab_label": "지표 · 로그 · Trace"
+    },
+    {
+      "id": "provenance",
+      "title": "원본 · 전체 필드 · 규칙의 근거",
+      "subtitle": "의미 정점은 Projection에서 생성합니다. 이 화면의 HAS_CONTEXT에는 ProcessContext·FileOperation·Network 등도 포함됩니다.",
+      "positions": {
+        "RawRecord": [
+          150,
+          130
+        ],
+        "Evidence": [
+          490,
+          130
+        ],
+        "Receipt": [
+          820,
+          130
+        ],
+        "Projection": [
+          490,
+          420
+        ],
+        "FieldValue": [
+          820,
+          420
+        ],
+        "RuleMatch": [
+          150,
+          420
+        ],
+        "SensorContext": [
+          490,
+          680
+        ],
+        "CollectionCoverage": [
+          150,
+          680
+        ],
+        "EntityInterval": [
+          820,
+          680
+        ]
+      },
+      "edges": [
+        {
+          "from": "Evidence",
+          "to": "RawRecord",
+          "relations": [
+            "BACKED_BY"
+          ],
+          "condition": "원본 bytes를 읽을 위치와 batch 내 locator를 보존합니다.",
+          "derived": false,
+          "id": "provenance-1"
+        },
+        {
+          "from": "Evidence",
+          "to": "Receipt",
+          "relations": [
+            "RECEIVED_AS"
+          ],
+          "condition": "수신·재수신 기록을 남깁니다. 동일 bytes를 동일 syscall로 단정하지 않습니다.",
+          "derived": false,
+          "id": "provenance-2"
+        },
+        {
+          "from": "Evidence",
+          "to": "Projection",
+          "relations": [
+            "HAS_PROJECTION"
+          ],
+          "condition": "decoder·model·redaction version마다 불변 revision을 만듭니다.",
+          "derived": false,
+          "id": "provenance-3"
+        },
+        {
+          "from": "Projection",
+          "to": "FieldValue",
+          "relations": [
+            "HAS_FIELD"
+          ],
+          "condition": "모든 namespace·JSON Pointer를 보존합니다. 제한 값은 상태와 참조를 남깁니다.",
+          "derived": false,
+          "id": "provenance-4"
+        },
+        {
+          "from": "Projection",
+          "to": "RuleMatch",
+          "relations": [
+            "HAS_CONTEXT"
+          ],
+          "condition": "해당 출력의 정책·규칙 매칭 문맥을 연결합니다.",
+          "derived": false,
+          "id": "provenance-5"
+        },
+        {
+          "from": "Projection",
+          "to": "SensorContext",
+          "relations": [
+            "HAS_CONTEXT"
+          ],
+          "condition": "당시 Agent와 플랫폼 문맥을 연결합니다.",
+          "derived": false,
+          "id": "provenance-6"
+        },
+        {
+          "from": "CollectionCoverage",
+          "to": "EntityInterval",
+          "relations": [
+            "COVERS"
+          ],
+          "condition": "해당 센서 설정이 실행 구간에 적용되는 범위를 기록합니다. 개별 이벤트 무손실을 뜻하지 않습니다.",
+          "derived": false,
+          "via": [
+            [
+              150,
+              760
+            ],
+            [
+              820,
+              760
+            ]
+          ],
+          "label_at": [
+            485,
+            760
+          ],
+          "id": "provenance-7"
+        }
+      ],
+      "width": 960,
+      "height": 780,
+      "tab_label": "원본 · 규칙 · Coverage"
+    }
+  ]
+}

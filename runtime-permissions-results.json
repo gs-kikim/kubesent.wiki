@@ -1,0 +1,619 @@
+{
+  "run_id": "attack-20261103T145638Z",
+  "started_at": "2026-11-03T14:56:38.100813Z",
+  "scenario_count": 40,
+  "technique_count": 18,
+  "event_count": 259,
+  "event_types": {
+    "exec": 40,
+    "open": 217,
+    "connect": 2
+  },
+  "all_commands_ok": true,
+  "all_expected_observed": true,
+  "all_behavior_evidence_verified": true,
+  "all_graphs_verified": true,
+  "permission_paths_verified": 40,
+  "rbac_checks": [
+    {
+      "account": "lab-client",
+      "verb": "create",
+      "resource": "configmaps",
+      "allowed": true
+    },
+    {
+      "account": "lab-client",
+      "verb": "get",
+      "resource": "configmaps",
+      "allowed": true
+    },
+    {
+      "account": "lab-client",
+      "verb": "delete",
+      "resource": "configmaps",
+      "allowed": true
+    },
+    {
+      "account": "lab-client",
+      "verb": "get",
+      "resource": "secrets",
+      "allowed": false
+    },
+    {
+      "account": "lab-client",
+      "verb": "create",
+      "resource": "pods/exec",
+      "allowed": false
+    },
+    {
+      "account": "default",
+      "verb": "get",
+      "resource": "configmaps",
+      "allowed": false
+    }
+  ],
+  "scenarios": [
+    {
+      "id": "S01",
+      "technique": "T1059.004",
+      "title": "sh command",
+      "expected": "exec",
+      "event_count": 3,
+      "observed_types": [
+        "exec",
+        "open"
+      ],
+      "validation_level": "execution_proxy",
+      "behavior_evidence_verified": true,
+      "graph_verified": true
+    },
+    {
+      "id": "S02",
+      "technique": "T1059.004",
+      "title": "bash command",
+      "expected": "exec",
+      "event_count": 6,
+      "observed_types": [
+        "exec",
+        "open"
+      ],
+      "validation_level": "execution_proxy",
+      "behavior_evidence_verified": true,
+      "graph_verified": true
+    },
+    {
+      "id": "S03",
+      "technique": "T1059.004",
+      "title": "shell pipeline",
+      "expected": "exec",
+      "event_count": 6,
+      "observed_types": [
+        "exec",
+        "open"
+      ],
+      "validation_level": "execution_proxy",
+      "behavior_evidence_verified": true,
+      "graph_verified": true
+    },
+    {
+      "id": "S04",
+      "technique": "T1059.004",
+      "title": "shell script",
+      "expected": "exec",
+      "event_count": 4,
+      "observed_types": [
+        "exec",
+        "open"
+      ],
+      "validation_level": "target_file_open",
+      "behavior_evidence_verified": true,
+      "graph_verified": true
+    },
+    {
+      "id": "S05",
+      "technique": "T1082",
+      "title": "kernel details",
+      "expected": "exec",
+      "event_count": 3,
+      "observed_types": [
+        "exec",
+        "open"
+      ],
+      "validation_level": "execution_proxy",
+      "behavior_evidence_verified": true,
+      "graph_verified": true
+    },
+    {
+      "id": "S06",
+      "technique": "T1082",
+      "title": "OS release",
+      "expected": "exec",
+      "event_count": 4,
+      "observed_types": [
+        "exec",
+        "open"
+      ],
+      "validation_level": "target_file_open",
+      "behavior_evidence_verified": true,
+      "graph_verified": true
+    },
+    {
+      "id": "S07",
+      "technique": "T1082",
+      "title": "hostname",
+      "expected": "exec",
+      "event_count": 3,
+      "observed_types": [
+        "exec",
+        "open"
+      ],
+      "validation_level": "execution_proxy",
+      "behavior_evidence_verified": true,
+      "graph_verified": true
+    },
+    {
+      "id": "S08",
+      "technique": "T1082",
+      "title": "CPU discovery",
+      "expected": "exec",
+      "event_count": 4,
+      "observed_types": [
+        "exec",
+        "open"
+      ],
+      "validation_level": "target_file_open",
+      "behavior_evidence_verified": true,
+      "graph_verified": true
+    },
+    {
+      "id": "S09",
+      "technique": "T1033",
+      "title": "user identity",
+      "expected": "exec",
+      "event_count": 12,
+      "observed_types": [
+        "exec",
+        "open"
+      ],
+      "validation_level": "execution_proxy",
+      "behavior_evidence_verified": true,
+      "graph_verified": true
+    },
+    {
+      "id": "S10",
+      "technique": "T1033",
+      "title": "effective user",
+      "expected": "exec",
+      "event_count": 5,
+      "observed_types": [
+        "exec",
+        "open"
+      ],
+      "validation_level": "execution_proxy",
+      "behavior_evidence_verified": true,
+      "graph_verified": true
+    },
+    {
+      "id": "S11",
+      "technique": "T1087.001",
+      "title": "account database",
+      "expected": "exec",
+      "event_count": 5,
+      "observed_types": [
+        "exec",
+        "open"
+      ],
+      "validation_level": "target_file_open",
+      "behavior_evidence_verified": true,
+      "graph_verified": true
+    },
+    {
+      "id": "S12",
+      "technique": "T1087.001",
+      "title": "passwd file",
+      "expected": "exec",
+      "event_count": 4,
+      "observed_types": [
+        "exec",
+        "open"
+      ],
+      "validation_level": "target_file_open",
+      "behavior_evidence_verified": true,
+      "graph_verified": true
+    },
+    {
+      "id": "S13",
+      "technique": "T1069.001",
+      "title": "local groups",
+      "expected": "exec",
+      "event_count": 5,
+      "observed_types": [
+        "exec",
+        "open"
+      ],
+      "validation_level": "target_file_open",
+      "behavior_evidence_verified": true,
+      "graph_verified": true
+    },
+    {
+      "id": "S14",
+      "technique": "T1069.001",
+      "title": "group file",
+      "expected": "exec",
+      "event_count": 4,
+      "observed_types": [
+        "exec",
+        "open"
+      ],
+      "validation_level": "target_file_open",
+      "behavior_evidence_verified": true,
+      "graph_verified": true
+    },
+    {
+      "id": "S15",
+      "technique": "T1057",
+      "title": "process listing",
+      "expected": "exec",
+      "event_count": 35,
+      "observed_types": [
+        "exec",
+        "open"
+      ],
+      "validation_level": "target_file_open",
+      "behavior_evidence_verified": true,
+      "graph_verified": true
+    },
+    {
+      "id": "S16",
+      "technique": "T1057",
+      "title": "process status",
+      "expected": "exec",
+      "event_count": 4,
+      "observed_types": [
+        "exec",
+        "open"
+      ],
+      "validation_level": "target_file_open",
+      "behavior_evidence_verified": true,
+      "graph_verified": true
+    },
+    {
+      "id": "S17",
+      "technique": "T1016",
+      "title": "routes",
+      "expected": "exec",
+      "event_count": 4,
+      "observed_types": [
+        "exec",
+        "open"
+      ],
+      "validation_level": "target_file_open",
+      "behavior_evidence_verified": true,
+      "graph_verified": true
+    },
+    {
+      "id": "S18",
+      "technique": "T1016",
+      "title": "resolver config",
+      "expected": "exec",
+      "event_count": 4,
+      "observed_types": [
+        "exec",
+        "open"
+      ],
+      "validation_level": "target_file_open",
+      "behavior_evidence_verified": true,
+      "graph_verified": true
+    },
+    {
+      "id": "S19",
+      "technique": "T1016",
+      "title": "interfaces",
+      "expected": "exec",
+      "event_count": 4,
+      "observed_types": [
+        "exec",
+        "open"
+      ],
+      "validation_level": "target_file_open",
+      "behavior_evidence_verified": true,
+      "graph_verified": true
+    },
+    {
+      "id": "S20",
+      "technique": "T1016",
+      "title": "hosts config",
+      "expected": "exec",
+      "event_count": 4,
+      "observed_types": [
+        "exec",
+        "open"
+      ],
+      "validation_level": "target_file_open",
+      "behavior_evidence_verified": true,
+      "graph_verified": true
+    },
+    {
+      "id": "S21",
+      "technique": "T1083",
+      "title": "directory listing",
+      "expected": "exec",
+      "event_count": 10,
+      "observed_types": [
+        "exec",
+        "open"
+      ],
+      "validation_level": "target_file_open",
+      "behavior_evidence_verified": true,
+      "graph_verified": true
+    },
+    {
+      "id": "S22",
+      "technique": "T1083",
+      "title": "recursive discovery",
+      "expected": "exec",
+      "event_count": 8,
+      "observed_types": [
+        "exec",
+        "open"
+      ],
+      "validation_level": "target_file_open",
+      "behavior_evidence_verified": true,
+      "graph_verified": true
+    },
+    {
+      "id": "S23",
+      "technique": "T1083",
+      "title": "file metadata",
+      "expected": "exec",
+      "event_count": 9,
+      "observed_types": [
+        "exec",
+        "open"
+      ],
+      "validation_level": "execution_proxy",
+      "behavior_evidence_verified": true,
+      "graph_verified": true
+    },
+    {
+      "id": "S24",
+      "technique": "T1083",
+      "title": "disk usage",
+      "expected": "exec",
+      "event_count": 4,
+      "observed_types": [
+        "exec",
+        "open"
+      ],
+      "validation_level": "target_file_open",
+      "behavior_evidence_verified": true,
+      "graph_verified": true
+    },
+    {
+      "id": "S25",
+      "technique": "T1005",
+      "title": "read local document",
+      "expected": "exec",
+      "event_count": 4,
+      "observed_types": [
+        "exec",
+        "open"
+      ],
+      "validation_level": "target_file_open",
+      "behavior_evidence_verified": true,
+      "graph_verified": true
+    },
+    {
+      "id": "S26",
+      "technique": "T1005",
+      "title": "copy local document",
+      "expected": "exec",
+      "event_count": 10,
+      "observed_types": [
+        "exec",
+        "open"
+      ],
+      "validation_level": "target_file_open",
+      "behavior_evidence_verified": true,
+      "graph_verified": true
+    },
+    {
+      "id": "S27",
+      "technique": "T1005",
+      "title": "read configuration",
+      "expected": "exec",
+      "event_count": 4,
+      "observed_types": [
+        "exec",
+        "open"
+      ],
+      "validation_level": "target_file_open",
+      "behavior_evidence_verified": true,
+      "graph_verified": true
+    },
+    {
+      "id": "S28",
+      "technique": "T1005",
+      "title": "read document tail",
+      "expected": "exec",
+      "event_count": 4,
+      "observed_types": [
+        "exec",
+        "open"
+      ],
+      "validation_level": "target_file_open",
+      "behavior_evidence_verified": true,
+      "graph_verified": true
+    },
+    {
+      "id": "S29",
+      "technique": "T1074.001",
+      "title": "stage document",
+      "expected": "exec",
+      "event_count": 10,
+      "observed_types": [
+        "exec",
+        "open"
+      ],
+      "validation_level": "target_file_open",
+      "behavior_evidence_verified": true,
+      "graph_verified": true
+    },
+    {
+      "id": "S30",
+      "technique": "T1074.001",
+      "title": "stage config",
+      "expected": "exec",
+      "event_count": 10,
+      "observed_types": [
+        "exec",
+        "open"
+      ],
+      "validation_level": "target_file_open",
+      "behavior_evidence_verified": true,
+      "graph_verified": true
+    },
+    {
+      "id": "S31",
+      "technique": "T1560.001",
+      "title": "tar archive",
+      "expected": "exec",
+      "event_count": 11,
+      "observed_types": [
+        "exec",
+        "open"
+      ],
+      "validation_level": "target_file_open",
+      "behavior_evidence_verified": true,
+      "graph_verified": true
+    },
+    {
+      "id": "S32",
+      "technique": "T1560.001",
+      "title": "gzip archive",
+      "expected": "exec",
+      "event_count": 5,
+      "observed_types": [
+        "exec",
+        "open"
+      ],
+      "validation_level": "target_file_open",
+      "behavior_evidence_verified": true,
+      "graph_verified": true
+    },
+    {
+      "id": "S33",
+      "technique": "T1140",
+      "title": "decode fixture",
+      "expected": "exec",
+      "event_count": 4,
+      "observed_types": [
+        "exec",
+        "open"
+      ],
+      "validation_level": "target_file_open",
+      "behavior_evidence_verified": true,
+      "graph_verified": true
+    },
+    {
+      "id": "S34",
+      "technique": "T1552.001",
+      "title": "fake cloud credentials",
+      "expected": "exec",
+      "event_count": 4,
+      "observed_types": [
+        "exec",
+        "open"
+      ],
+      "validation_level": "target_file_open",
+      "behavior_evidence_verified": true,
+      "graph_verified": true
+    },
+    {
+      "id": "S35",
+      "technique": "T1552.001",
+      "title": "fake environment secrets",
+      "expected": "exec",
+      "event_count": 4,
+      "observed_types": [
+        "exec",
+        "open"
+      ],
+      "validation_level": "target_file_open",
+      "behavior_evidence_verified": true,
+      "graph_verified": true
+    },
+    {
+      "id": "S36",
+      "technique": "T1552.004",
+      "title": "fake private key",
+      "expected": "exec",
+      "event_count": 4,
+      "observed_types": [
+        "exec",
+        "open"
+      ],
+      "validation_level": "target_file_open",
+      "behavior_evidence_verified": true,
+      "graph_verified": true
+    },
+    {
+      "id": "S37",
+      "technique": "T1071.001",
+      "title": "HTTP beacon behavior",
+      "expected": "connect",
+      "event_count": 16,
+      "observed_types": [
+        "connect",
+        "exec",
+        "open"
+      ],
+      "validation_level": "network_connect",
+      "behavior_evidence_verified": true,
+      "graph_verified": true
+    },
+    {
+      "id": "S38",
+      "technique": "T1105",
+      "title": "HTTP transfer behavior",
+      "expected": "connect",
+      "event_count": 8,
+      "observed_types": [
+        "connect",
+        "exec",
+        "open"
+      ],
+      "validation_level": "network_connect",
+      "behavior_evidence_verified": true,
+      "graph_verified": true
+    },
+    {
+      "id": "S39",
+      "technique": "T1070.004",
+      "title": "delete own fixture",
+      "expected": "exec",
+      "event_count": 3,
+      "observed_types": [
+        "exec",
+        "open"
+      ],
+      "validation_level": "execution_proxy",
+      "behavior_evidence_verified": true,
+      "graph_verified": true
+    },
+    {
+      "id": "S40",
+      "technique": "T1070.006",
+      "title": "change fixture timestamp",
+      "expected": "exec",
+      "event_count": 4,
+      "observed_types": [
+        "exec",
+        "open"
+      ],
+      "validation_level": "execution_proxy",
+      "behavior_evidence_verified": true,
+      "graph_verified": true
+    }
+  ]
+}
